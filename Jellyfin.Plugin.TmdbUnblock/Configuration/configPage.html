@@ -1,0 +1,92 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>TMDb Image Unblock</title>
+</head>
+<body>
+<div id="TmdbUnblockPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <h2>TMDb Image Unblock</h2>
+            <p>Fixes blank or stalled TMDb posters when the ISP throttles image.tmdb.org by server name (SNI).</p>
+            <form id="TmdbUnblockForm">
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkEnabled" type="checkbox" is="emby-checkbox" />
+                        <span>Enable the SNI workaround for server downloads</span>
+                    </label>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkRewrite" type="checkbox" is="emby-checkbox" />
+                        <span>Fix thumbnails in the "Search images" dialog</span>
+                    </label>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtSni">Names for the TLS handshake (comma separated, tried in order)</label>
+                    <input id="txtSni" type="text" is="emby-input" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtIps">Extra CDN addresses, tried besides DNS (comma separated)</label>
+                    <input id="txtIps" type="text" is="emby-input" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtBase">Server address for thumbnail links (leave empty to detect automatically, e.g. http://192.168.1.10:8096)</label>
+                    <input id="txtBase" type="text" is="emby-input" />
+                </div>
+                <div>
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                </div>
+                <br />
+                <div>
+                    <button id="btnTest" is="emby-button" type="button" class="raised block"><span>Test: download a large image</span></button>
+                    <div id="testResult" style="margin-top:1em"></div>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '3f6b1a52-8d3e-4c1f-9a77-5e2b8c4d6a10';
+            var page = document.querySelector('#TmdbUnblockPage');
+
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    page.querySelector('#chkEnabled').checked = c.Enabled;
+                    page.querySelector('#chkRewrite').checked = c.RewritePickerUrls;
+                    page.querySelector('#txtSni').value = c.SniNames;
+                    page.querySelector('#txtIps').value = c.FallbackIps;
+                    page.querySelector('#txtBase').value = c.ImageBaseUrl || '';
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+
+            page.querySelector('#TmdbUnblockForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    c.Enabled = page.querySelector('#chkEnabled').checked;
+                    c.RewritePickerUrls = page.querySelector('#chkRewrite').checked;
+                    c.SniNames = page.querySelector('#txtSni').value;
+                    c.FallbackIps = page.querySelector('#txtIps').value;
+                    c.ImageBaseUrl = page.querySelector('#txtBase').value;
+                    ApiClient.updatePluginConfiguration(pluginId, c).then(Dashboard.processPluginConfigurationUpdateResult);
+                });
+                return false;
+            });
+
+            page.querySelector('#btnTest').addEventListener('click', function () {
+                var out = page.querySelector('#testResult');
+                out.textContent = 'Testing...';
+                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('TmdbUnblock/Test'), dataType: 'json' }).then(function (r) {
+                    out.textContent = (r.ok ? 'OK: ' : 'FAILED: ') + 'HTTP ' + r.status + ', ' + r.bytes + ' bytes, ' + r.ms + ' ms' + (r.route ? ', via ' + r.route : '') + (r.error ? ' (' + r.error + ')' : '');
+                }, function () { out.textContent = 'Request failed'; });
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>
+
